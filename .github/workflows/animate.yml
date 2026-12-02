@@ -1,0 +1,43 @@
+name: Animate kitten pilot
+
+on:
+  workflow_dispatch:
+
+jobs:
+  svd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install diffusers transformers accelerate pillow numpy imageio imageio-ffmpeg
+      - name: Run Stable Video Diffusion
+        run: python animate.py
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: svd-output
+          path: pilot-raw.mp4
+          if-no-files-found: ignore
+
+  fallback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cinematic pan-zoom animation
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          ffmpeg -y -loop 1 -i input.jpg -filter_complex "[0:v]scale=2160:4320,zoompan=z='1.25-0.25*on/390':x='iw/2-(iw/zoom/2)+10*sin(on/30)':y='ih-ih/zoom-18*abs(sin(on/24))':d=390:s=1080x1920:fps=30,format=yuv420p" -t 13 -c:v libx264 -pix_fmt yuv420p -movflags +faststart pilot-kenburns.mp4
+      - name: Upload result
+        uses: actions/upload-artifact@v4
+        with:
+          name: kenburns-output
+          path: pilot-kenburns.mp4
